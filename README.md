@@ -57,7 +57,61 @@ A listing can receive multiple requests; if several exist, the owner sees all of
 
 ---
 
-## 5. Screens
+## 5. System Architecture
+
+RExchange follows a standard **three-tier web architecture**, fully generated and deployed inside Google AI Studio.
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                        CLIENT (Browser)                     │
+│   React SPA — Sidebar Nav + Pages (Browse, Create Listing,  │
+│   Listing Detail, My Listings, My Requests, Login/Signup)   │
+└───────────────────────────┬───────────────────────────────--┘
+                             │ REST calls (HTTPS)
+┌───────────────────────────▼───────────────────────────────--┐
+│                    BACKEND (Node.js / Express)               │
+│   - Auth routes (signup, login — college ID + password)      │
+│   - Listings routes (create, browse, search/filter, detail)  │
+│   - Requests routes (create request, accept/reject)          │
+│   - Session/auth middleware gating listing creation           │
+└───────────────────────────┬───────────────────────────────--┘
+                             │ SQL queries
+┌───────────────────────────▼───────────────────────────────--┐
+│                  DATABASE (PostgreSQL, persistent)            │
+│   users  │  listings  │  requests                             │
+└─────────────────────────────────────────────────────────────┘
+
+Build & Deploy pipeline:
+Google AI Studio (Gemini — code generation) 
+   → Live in-studio preview (test loop) 
+   → One-click deploy 
+   → Google Cloud Run (public live URL)
+```
+
+**Layer breakdown**
+
+| Layer | Responsibility |
+|---|---|
+| **Frontend (React)** | Renders the sidebar-based SPA; handles routing between Browse, Create Listing, Listing Detail, My Listings, My Requests, and Login/Signup; manages UI animations and responsive collapse to a hamburger menu on mobile. |
+| **Backend (Node.js/Express)** | Exposes REST endpoints for auth, listings, and requests; enforces that only logged-in users can create listings; enforces the one-accepted-request-per-listing rule (blocks further requests once a listing is `accepted`). |
+| **Database (PostgreSQL)** | Persistent storage (explicitly *not* mock data) for `users`, `listings`, and `requests`, with `status` fields driving the state machine on both listings and requests. |
+| **Deployment (Google Cloud Run)** | Hosts the built app and serves it at a public, shareable live URL; every further prompt-driven change requires a redeploy to reflect on the live link. |
+
+**Request lifecycle (state machine)**
+
+```
+Listing:   Available → Requested → Accepted (locked) 
+                              └──→ Rejected → back to Available
+
+Request:   Pending → Accepted   (listing locks, requester sees success)
+                  └→ Rejected   (listing returns to Available)
+```
+
+This architecture was deliberately kept simple — no chat/messaging service, no real-time socket layer, no third-party contact-sharing integration — since the state-based Request → Accept/Reject flow alone was sufficient to demonstrate Problem Statement 1's exchange loop within hackathon time constraints.
+
+---
+
+## 6. Screens
 
 1. **Login / Signup** — college ID + password authentication.
 2. **Create Listing** — category dropdown (Give Away / Exchange / Teach a Skill / Share Notes) + title + description + Publish button.
@@ -68,7 +122,7 @@ A listing can receive multiple requests; if several exist, the owner sees all of
 
 ---
 
-## 6. Design & UI/UX System
+## 7. Design & UI/UX System
 
 The interface was built to feel **vibrant, energetic, and trustworthy**, avoiding a generic default blue/gray look.
 
@@ -97,7 +151,7 @@ The interface was built to feel **vibrant, energetic, and trustworthy**, avoidin
 
 ---
 
-## 7. Tech Stack
+## 8. Tech Stack
 
 | Layer | Technology |
 |---|---|
@@ -117,7 +171,7 @@ The interface was built to feel **vibrant, energetic, and trustworthy**, avoidin
 
 ---
 
-## 8. How It Was Built — Vibe-Coding Process
+## 9. How It Was Built — Vibe-Coding Process
 
 RExchange was built entirely through **natural-language prompting inside Google AI Studio (Gemini)** — no manual coding. The process moved through these stages:
 
@@ -139,7 +193,7 @@ RExchange was built entirely through **natural-language prompting inside Google 
 
 ---
 
-## 9. Final Deliverable
+## 10. Final Deliverable
 
 A live web app, generated and deployed entirely from Google AI Studio to Google Cloud Run, demonstrating the complete request-and-accept exchange flow described in Problem Statement 1 — including:
 
@@ -151,7 +205,7 @@ A live web app, generated and deployed entirely from Google AI Studio to Google 
 
 ---
 
-## 10. Verification Checklist (used before final submission)
+## 11. Verification Checklist (used before final submission)
 
 - [ ] Sign up as Student A and log in.
 - [ ] Create one listing per category (Give Away, Exchange, Teach a Skill, Share Notes).
